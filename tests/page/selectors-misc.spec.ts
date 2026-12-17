@@ -283,6 +283,20 @@ it('SE-141 should work with layout selectors', async ({ page, trace }) => {
   expect(error.message).toContain('"near" engine expects a selector list and optional maximum distance in pixels');
 });
 
+it('SE-168 should remeasure layout selector targets after they move', async ({ page }) => {
+  await page.setContent(`
+    <style>span, div { position: absolute; top: 0; width: 10px; height: 10px; }</style>
+    <span style="left: 0"></span>
+    <div style="left: 20px">A</div>
+    <div style="left: 40px">B</div>
+    <aside style="position: absolute; top: 0; left: 60px; width: 10px; height: 10px"></aside>
+  `);
+  const locator = page.locator('div:left-of(aside):right-of(span, 50)');
+  expect(await locator.allTextContents()).toEqual(['A', 'B']);
+  await page.locator('span').evaluate(e => e.style.left = '25px');
+  expect(await locator.allTextContents()).toEqual(['B']);
+});
+
 it('SE-142 should escape the scope with >>', async ({ page }) => {
   await page.setContent(`<div><label>Test</label><input id='myinput'></div>`);
   expect(await page.$eval(`label >> xpath=.. >> input`, e => e.id)).toBe('myinput');

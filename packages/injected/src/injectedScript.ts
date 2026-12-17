@@ -307,8 +307,9 @@ export class InjectedScript {
     const body = part.body as NestedSelectorBody;
     const result: { element: Element, score: number }[] = [];
     const inner = this.querySelectorAll(body.parsed, originalRoot);
+    const boxes = new Map<Element, DOMRect>();
     for (const element of elements) {
-      const score = layoutSelectorScore(name, element, inner, body.distance);
+      const score = layoutSelectorScore(boxes, name, element, inner, body.distance);
       if (score !== undefined)
         result.push({ element, score });
     }

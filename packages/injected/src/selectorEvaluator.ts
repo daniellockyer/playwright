@@ -55,6 +55,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
   private _cacheCallQuery: QueryCache;
   private _cacheQuerySimple: QueryCache;
   _cacheText: Map<Element | ShadowRoot, ElementText>;
+  private _cacheLayout: QueryCache = new Map();
   private _scoreMap: Map<Element, number> | undefined;
   private _retainCacheCounter = 0;
 
@@ -112,6 +113,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
       this._cacheCallQuery.clear();
       this._cacheQuerySimple.clear();
       this._cacheText.clear();
+      this._cacheLayout.clear();
     }
   }
 
@@ -188,6 +190,14 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     } finally {
       this.end();
     }
+  }
+
+  _layoutTargets(context: QueryContext, args: CSSFunctionArgument[], maxDistance: number | undefined) {
+    // All candidates for this layout selector compare against the same targets.
+    return this._cached(this._cacheLayout, context.scope, [args, context.pierceShadow, context.originalScope], () => ({
+      inner: this.query(context, maxDistance === undefined ? args : args.slice(0, -1)),
+      boxes: new Map<Element, DOMRect>(),
+    }));
   }
 
   _markScore(element: Element, score: number) {
@@ -512,11 +522,10 @@ function createLayoutEngine(name: LayoutSelectorName): SelectorEngine {
   return {
     matches(element: Element, args: (string | number | Selector)[], context: QueryContext, evaluator: SelectorEvaluator): boolean {
       const maxDistance = args.length && typeof args[args.length - 1] === 'number' ? args[args.length - 1] : undefined;
-      const queryArgs = maxDistance === undefined ? args : args.slice(0, args.length - 1);
       if (args.length < 1 + (maxDistance === undefined ? 0 : 1))
         throw new Error(`"${name}" engine expects a selector list and optional maximum distance in pixels`);
-      const inner = evaluator.query(context, queryArgs);
-      const score = layoutSelectorScore(name, element, inner, maxDistance);
+      const { inner, boxes } = (evaluator as SelectorEvaluatorImpl)._layoutTargets(context, args, maxDistance);
+      const score = layoutSelectorScore(boxes, name, element, inner, maxDistance);
       if (score === undefined)
         return false;
       (evaluator as SelectorEvaluatorImpl)._markScore(element, score);
