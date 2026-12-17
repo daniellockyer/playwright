@@ -59,14 +59,23 @@ function boxNear(box1: DOMRect, box2: DOMRect, maxDistance: number | undefined):
 export type LayoutSelectorName = 'left-of' | 'right-of' | 'above' | 'below' | 'near';
 export const kLayoutSelectorNames: LayoutSelectorName[] = ['left-of', 'right-of', 'above', 'below', 'near'];
 
-export function layoutSelectorScore(name: LayoutSelectorName, element: Element, inner: Element[], maxDistance: number | undefined): number | undefined {
-  const box = element.getBoundingClientRect();
+function boundingBox(cache: Map<Element, DOMRect>, element: Element): DOMRect {
+  let box = cache.get(element);
+  if (!box) {
+    box = element.getBoundingClientRect();
+    cache.set(element, box);
+  }
+  return box;
+}
+
+export function layoutSelectorScore(cache: Map<Element, DOMRect>, name: LayoutSelectorName, element: Element, inner: Element[], maxDistance: number | undefined): number | undefined {
+  const box = boundingBox(cache, element);
   const scorer = { 'left-of': boxLeftOf, 'right-of': boxRightOf, 'above': boxAbove, 'below': boxBelow, 'near': boxNear }[name];
   let bestScore: number | undefined;
   for (const e of inner) {
     if (e === element)
       continue;
-    const score = scorer(box, e.getBoundingClientRect(), maxDistance);
+    const score = scorer(box, boundingBox(cache, e), maxDistance);
     if (score === undefined)
       continue;
     if (bestScore === undefined || score < bestScore)
