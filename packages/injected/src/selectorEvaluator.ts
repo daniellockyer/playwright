@@ -157,7 +157,9 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     const selector = this._checkSelector(s);
     this.begin();
     try {
-      return this._cached<Element[]>(this._cacheQuery, selector, [context.scope, context.pierceShadow, context.originalScope], () => {
+      // Chained locators run the same selector in many scopes. Index by scope to
+      // avoid scanning all previously visited scopes for each new one.
+      return this._cached<Element[]>(this._cacheQuery, context.scope, [selector, context.pierceShadow, context.originalScope], () => {
         if (Array.isArray(selector))
           return this._queryEngine(isEngine, context, selector);
         if (this._hasScopeClause(selector))
@@ -228,7 +230,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     if (!simple.functions.length)
       return this._queryCSS(context, simple.css || '*');
 
-    return this._cached<Element[]>(this._cacheQuerySimple, simple, [context.scope, context.pierceShadow, context.originalScope], () => {
+    return this._cached<Element[]>(this._cacheQuerySimple, context.scope, [simple, context.pierceShadow, context.originalScope], () => {
       let css = simple.css;
       const funcs = simple.functions;
       if (css === '*' && funcs.length)
@@ -345,7 +347,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
   }
 
   private _callQuery(engine: SelectorEngine, args: CSSFunctionArgument[], context: QueryContext): Element[] {
-    return this._cached<Element[]>(this._cacheCallQuery, engine, [context.scope, context.pierceShadow, context.originalScope, ...args], () => {
+    return this._cached<Element[]>(this._cacheCallQuery, context.scope, [engine, context.pierceShadow, context.originalScope, ...args], () => {
       return engine.query!(context, args, this);
     });
   }
@@ -355,7 +357,7 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
   }
 
   _queryCSS(context: QueryContext, css: string): Element[] {
-    return this._cached<Element[]>(this._cacheQueryCSS, css, [context.scope, context.pierceShadow, context.originalScope], () => {
+    return this._cached<Element[]>(this._cacheQueryCSS, context.scope, [css, context.pierceShadow, context.originalScope], () => {
       let result: Element[] = [];
       function query(root: Element | ShadowRoot | Document) {
         result = result.concat([...root.querySelectorAll(css)]);

@@ -464,6 +464,14 @@ it('SE-152 should work with internal:chain=', async ({ page, server }) => {
   expect(await page.$$eval(`div >> internal:chain="span >> internal:or=\\"button\\""`, els => els.map(e => e.textContent))).toEqual(['two', 'three']);
 });
 
+it('SE-169 should keep chained and filtered matches separate across sibling scopes', async ({ page }) => {
+  const rows = Array.from({ length: 500 }, (_, i) => i);
+  await page.setContent(rows.map(i => `<article><button>Button ${i}</button></article><article><span>Span ${i}</span></article>`).join(''));
+  const articles = page.locator('article');
+  expect(await articles.locator('button').allTextContents()).toEqual(rows.map(i => `Button ${i}`));
+  expect(await articles.filter({ has: page.locator('span') }).allTextContents()).toEqual(rows.map(i => `Span ${i}`));
+});
+
 it('SE-153 chaining should work with large DOM @smoke', async ({ page, server }) => {
   await page.evaluate(() => {
     let last = document.body;
