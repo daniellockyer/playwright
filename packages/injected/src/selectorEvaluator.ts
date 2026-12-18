@@ -358,7 +358,14 @@ export class SelectorEvaluatorImpl implements SelectorEvaluator {
     return this._cached<Element[]>(this._cacheQueryCSS, css, [context.scope, context.pierceShadow, context.originalScope], () => {
       let result: Element[] = [];
       function query(root: Element | ShadowRoot | Document) {
-        result = result.concat([...root.querySelectorAll(css)]);
+        const matches = root.querySelectorAll(css);
+        if (!result.length) {
+          result = [...matches];
+        } else {
+          // Avoid copying all previous matches for every shadow root.
+          for (let i = 0, len = matches.length; i < len; ++i)
+            result.push(matches[i]);
+        }
         if (!context.pierceShadow)
           return;
         if ((root as Element).shadowRoot)
